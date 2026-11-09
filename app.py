@@ -14,6 +14,7 @@ import pymupdf
 from flask import Flask, jsonify, render_template, request, send_file
 from pypdf import PdfReader, PdfWriter, Transformation
 from pypdf.annotations import Link
+from pypdf.errors import DependencyError
 from pypdf.generic import Fit, RectangleObject
 from reportlab.lib import colors
 from reportlab.lib.pagesizes import A4, LETTER
@@ -425,6 +426,9 @@ def merge():
         return response
     except (ValueError, json.JSONDecodeError):
         return jsonify(error="merge_failed"), 400
+    except DependencyError:
+        app.logger.exception("AES-Entschlüsselung benötigt das Paket cryptography")
+        return jsonify(error="missing_crypto"), 500
     except Exception:
         app.logger.exception("PDF konnte nicht erstellt werden")
         return jsonify(error="merge_failed"), 500
