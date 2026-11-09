@@ -9,62 +9,64 @@
 </head>
 <body>
   <header class="topbar">
-    <a class="brand" href="/" aria-label="PDF Atelier Startseite"><span class="brand-mark">P</span><span>pdf<span class="brand-light">atelier</span></span></a>
-    <span class="local-badge"><i></i> Lokal &amp; privat</span>
+    <a class="brand" href="/" aria-label="PDF Atelier"><span class="brand-mark">P</span><span>pdf<span class="brand-light">atelier</span></span></a>
+    <label class="language-picker"><span class="sr-only" data-i18n="languageLabel">Sprache</span><select id="languageSelect" aria-label="Sprache" data-i18n-aria="languageLabel"><option value="de">Deutsch</option><option value="en">English</option></select></label>
   </header>
   <main class="shell">
     <section class="intro">
-      <div class="eyebrow">DOKUMENTE · SAUBER VERBUNDEN</div>
-      <h1>Deine PDFs.<br><span>In perfekter Reihenfolge.</span></h1>
-      <p>Zusammenführen, sortieren und ein klickbares Inhaltsverzeichnis erstellen – ganz ohne Qualitätsverlust.</p>
+      <h1 data-i18n="headline">PDFs zusammenführen</h1>
+      <p data-i18n="subtitle">Sortieren, gestalten und als ein PDF herunterladen.</p>
     </section>
 
     <div class="workspace">
       <section class="panel documents-panel">
-        <div class="panel-heading"><div><span class="step">01</span><h2>Dokumente hinzufügen</h2></div><span id="fileCount" class="count-pill">0 Dateien</span></div>
+        <div class="panel-heading"><div><span class="step">01</span><h2 data-i18n="documents">Dokumente hinzufügen</h2></div><span id="fileCount" class="count-pill">0 Dateien</span></div>
         <input id="fileInput" type="file" accept="application/pdf,.pdf" multiple hidden>
-        <div id="dropZone" class="dropzone" role="button" tabindex="0" aria-label="PDF-Dateien hinzufügen">
+        <div id="dropZone" class="dropzone" role="button" tabindex="0" aria-label="PDF-Dateien hinzufügen" data-i18n-aria="addPdfs">
           <div class="upload-icon"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 16V4m0 0L7.5 8.5M12 4l4.5 4.5M4 15.5v3A1.5 1.5 0 0 0 5.5 20h13a1.5 1.5 0 0 0 1.5-1.5v-3"/></svg></div>
-          <strong>Dateien hier ablegen</strong><span>oder <button id="browseButton" type="button" class="text-button">PDFs auswählen</button></span>
-          <small>Mehrere Dateien · PDF bis 300 MB gesamt</small>
+          <strong data-i18n="dropFiles">Dateien hier ablegen</strong><span><span data-i18n="or">oder</span> <button id="browseButton" type="button" class="text-button" data-i18n="choosePdfs">PDFs auswählen</button></span>
+          <small data-i18n="multipleFiles">Mehrere Dateien · PDF bis 300 MB gesamt</small>
         </div>
         <div id="documentArea" class="document-area hidden">
-          <div class="list-toolbar"><span>Reihenfolge festlegen</span><label class="sort-control">Sortieren <select id="sortSelect" aria-label="Sortierung"><option value="manual">Manuell</option><option value="name">Alphabetisch</option><option value="date">Dateidatum</option></select></label></div>
-          <ol id="documentList" class="document-list" aria-label="PDF-Reihenfolge"></ol>
-          <button id="addMore" class="add-more" type="button"><span>＋</span> Weitere PDFs hinzufügen</button>
+          <div class="list-toolbar"><span data-i18n="setOrder">Reihenfolge festlegen</span><label class="sort-control"><span data-i18n="sort">Sortieren</span> <select id="sortSelect" aria-label="Sortierung" data-i18n-aria="sort"><option value="manual" data-i18n="manual">Manuell</option><option value="name" data-i18n="alphabetical">Alphabetisch</option><option value="date" data-i18n="fileDate">Dateidatum</option></select></label></div>
+          <ol id="documentList" class="document-list" aria-label="PDF-Reihenfolge" data-i18n-aria="pdfOrder"></ol>
+          <button id="addMore" class="add-more" type="button"><span>＋</span><span data-i18n="addMoreDrop">Weitere PDFs hinzufügen oder hier ablegen</span></button>
+          <div class="drop-overlay" data-i18n="dropToAdd">PDFs zum Hinzufügen hier ablegen</div>
         </div>
-        <div id="emptyHint" class="empty-hint">Deine Dateien bleiben nur während der Verarbeitung auf diesem Server.</div>
         <div id="status" class="status hidden" role="status"></div>
       </section>
 
       <aside class="panel options-panel">
-        <div class="panel-heading"><div><span class="step">02</span><h2>Ausgabe gestalten</h2></div></div>
-        <div class="option-block">
-          <div class="label-row"><label for="pageFormat">Seitenformat</label><span id="formatHint" class="hint">Wird erkannt</span></div>
-          <select id="pageFormat" class="full-select"><option value="auto">Automatisch erkennen</option><option value="keep">Originalformate beibehalten</option><option value="A4">DIN A4</option><option value="Letter">Letter</option></select>
-          <p id="formatDescription" class="microcopy">Füge PDFs hinzu, um die Formate zu analysieren.</p>
+        <div class="panel-heading"><div><span class="step">02</span><h2 data-i18n="outputDesign">Ausgabe gestalten</h2></div></div>
+        <div class="option-block format-block">
+          <div class="label-row"><label for="pageFormat" data-i18n="pageFormat">Seitenformat</label><span id="formatHint" class="hint" data-i18n="detecting">Wird erkannt</span></div>
+          <select id="pageFormat" class="full-select"><option value="auto" data-i18n="autoDetect">Automatisch erkennen</option><option value="keep" data-i18n="keepFormats">Originalformate beibehalten</option><option value="A4">DIN A4</option><option value="Letter">Letter</option></select>
+          <p id="formatDescription" class="microcopy" data-i18n="formatEmpty">Füge PDFs hinzu, um die Formate zu analysieren.</p>
         </div>
         <div class="option-block toc-block">
-          <div class="option-title"><div><strong>Inhaltsverzeichnis</strong><small>Klickbare Übersicht am Anfang</small></div><label class="switch"><input id="includeToc" type="checkbox" checked><span></span></label></div>
+          <div class="option-title"><div><strong data-i18n="tableOfContents">Inhaltsverzeichnis</strong><small data-i18n="clickableOverview">Klickbare Übersicht am Anfang</small></div><label class="switch"><input id="includeToc" type="checkbox" checked><span></span><span class="sr-only" data-i18n="includeToc">Inhaltsverzeichnis einschließen</span></label></div>
           <div id="tocOptions" class="sub-options">
-            <label class="field-label" for="tocTitle">Überschrift <span>optional</span></label>
-            <input id="tocTitle" class="text-input" value="Inhaltsverzeichnis" maxlength="120" placeholder="Keine Überschrift">
-            <label class="field-label footer-label" for="tocFooter">Fußzeile <span>optional</span></label>
-            <input id="tocFooter" class="text-input" maxlength="180" placeholder="Zum Beispiel: Vertraulich">
-            <div class="two-fields"><label>Schrift<select id="font"><option value="Helvetica">Helvetica</option><option value="Times">Times</option><option value="Courier">Courier</option></select></label><label>Linienfarbe<input id="lineColor" class="color-input" type="color" value="#cbd5e1"></label></div>
-            <div class="chip-row"><label class="chip"><input id="showLines" type="checkbox" checked><span class="checkmark">✓</span> Trennlinien</label><label class="chip"><input id="useDots" type="checkbox"><span class="checkmark">✓</span> Punktführer</label></div>
+            <label class="field-label" for="tocTitle"><span data-i18n="heading">Überschrift</span> <span data-i18n="optional">optional</span></label>
+            <input id="tocTitle" class="text-input" value="Inhaltsverzeichnis" data-default-de="Inhaltsverzeichnis" data-default-en="Contents" maxlength="120" placeholder="Keine Überschrift" data-i18n-placeholder="noHeading">
+            <label class="field-label footer-label" for="tocFooter"><span data-i18n="footer">Fußzeile</span> <span data-i18n="optional">optional</span></label>
+            <input id="tocFooter" class="text-input" maxlength="180" placeholder="Zum Beispiel: Vertraulich" data-i18n-placeholder="footerExample">
+            <div class="two-fields"><label><span data-i18n="font">Schrift</span><select id="font"><option value="Helvetica">Helvetica</option><option value="Times">Times</option><option value="Courier">Courier</option></select></label><label><span data-i18n="lineColor">Linienfarbe</span><input id="lineColor" class="color-input" type="color" value="#cbd5e1"></label></div>
+            <div class="chip-row"><label class="chip"><input id="showLines" type="checkbox" checked><span class="checkmark">✓</span><span data-i18n="dividerLines">Trennlinien</span></label><label class="chip"><input id="useDots" type="checkbox"><span class="checkmark">✓</span><span data-i18n="dotLeaders">Punkte als Füllzeichen</span></label></div>
+            <div class="preview-heading"><strong data-i18n="livePreview">Live-Vorschau</strong><span id="previewPageCount"></span></div>
+            <div class="preview-frame"><div id="previewPlaceholder" class="preview-placeholder" data-i18n="previewPlaceholder">Füge Dokumente hinzu, um die Vorschau zu sehen.</div><img id="tocPreview" class="toc-preview hidden" alt="Vorschau des Inhaltsverzeichnisses" data-i18n-alt="tocPreviewAlt"></div>
           </div>
         </div>
         <div class="option-block compact-block">
-          <div class="option-title"><div><strong>Kapitelmarken</strong><small>Sprungmarken im PDF-Reader</small></div><label class="switch"><input id="includeBookmarks" type="checkbox" checked><span></span></label></div>
-          <label class="chip standalone-chip"><input id="numbered" type="checkbox"><span class="checkmark">✓</span> Kapitel nummerieren</label>
+          <div class="option-title"><div><strong data-i18n="bookmarks">Kapitelmarken</strong><small data-i18n="readerBookmarks">Sprungmarken im PDF-Reader</small></div><label class="switch"><input id="includeBookmarks" type="checkbox" checked><span></span><span class="sr-only" data-i18n="includeBookmarks">Kapitelmarken einschließen</span></label></div>
         </div>
-        <div class="option-block output-block"><label for="outputName">Dateiname der Ausgabe</label><div class="filename-field"><input id="outputName" value="Zusammengefügt" maxlength="100"><span>.pdf</span></div></div>
-        <button id="mergeButton" class="merge-button" type="button" disabled><span class="button-label">PDFs zusammenführen</span><span class="button-arrow">→</span></button>
-        <div id="mergeStatus" class="merge-status" aria-live="polite">Füge PDFs hinzu, um zu starten.</div>
+        <div class="option-block numbering-block">
+          <div class="option-title"><div><strong data-i18n="numbering">Nummerierung</strong><small data-i18n="numberingHelp">Im Verzeichnis und bei aktivierten Kapitelmarken</small></div><label class="chip number-chip"><input id="numbered" type="checkbox"><span class="checkmark">✓</span><span data-i18n="numberEntries">Einträge nummerieren</span></label></div>
+        </div>
+        <div class="option-block output-block"><label for="outputName" data-i18n="outputFilename">Dateiname der Ausgabe</label><div class="filename-field"><input id="outputName" value="Zusammengefügt" data-default-de="Zusammengefügt" data-default-en="Merged" maxlength="100"><span>.pdf</span></div></div>
+        <button id="mergeButton" class="merge-button" type="button" disabled><span class="button-label" data-i18n="mergePdfs">PDFs zusammenführen</span><span class="button-arrow">→</span></button>
+        <div id="mergeStatus" class="merge-status" aria-live="polite" data-i18n="addToStart">Füge PDFs hinzu, um zu starten.</div>
       </aside>
     </div>
-    <footer class="page-footer"><span>Mit Sorgfalt zusammengefügt.</span><span>Deine Dateien werden nach der Verarbeitung verworfen.</span></footer>
   </main>
   <script src="{{ url_for('static', filename='app.js') }}" defer></script>
 </body>

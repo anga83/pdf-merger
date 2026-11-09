@@ -1,16 +1,16 @@
 from __future__ import annotations
 
+import base64
 import json
 import math
 import os
 import re
-import tempfile
 from dataclasses import dataclass
 from io import BytesIO
 from pathlib import Path
 from typing import Any
 
-import fitz
+import pymupdf
 from flask import Flask, jsonify, render_template, request, send_file
 from pypdf import PdfReader, PdfWriter, Transformation
 from pypdf.annotations import Link
@@ -23,7 +23,6 @@ from reportlab.pdfgen import canvas
 from werkzeug.exceptions import RequestEntityTooLarge
 
 
-ROOT = Path(__file__).resolve().parent
 app = Flask(__name__, template_folder="templates", static_folder="static")
 app.config["MAX_CONTENT_LENGTH"] = int(os.environ.get("MAX_UPLOAD_MB", "300")) * 1024 * 1024
 
@@ -45,24 +44,35 @@ class Source:
     data: bytes
 
 
-def _read_source(stream, filename: str) -> Source:
+class PDFInputError(Exception):
+    def __init__(self, code: str, filename: str):
+        super().__init__(code)
+        self.code = code
+        self.filename = filename
+
+
+def _read_source(stream, filename: str, password: str = "") -> Source:
     name = Path(filename or "Dokument.pdf").name
     if not name.lower().endswith(".pdf"):
-        raise ValueError(f"„{name}“ ist keine PDF-Datei.")
+        raise PDFInputError("unsupported_file", name)
     data = stream.read()
     if not data.startswith(b"%PDF-"):
-        raise ValueError(f"„{name}“ ist keine gültige PDF-Datei.")
+        raise PDFInputError("invalid_pdf", name)
     try:
         reader = PdfReader(BytesIO(data), strict=False)
         if reader.is_encrypted:
-            raise ValueError(f"„{name}“ ist passwortgeschützt. Bitte zuerst entsperren.")
+            decrypted = reader.decrypt(password or "")
+            if not decrypted:
+                raise PDFInputError("wrong_password" if password else "password_required", name)
         if not reader.pages:
-            raise ValueError(f"„{name}“ enthält keine Seiten.")
+            raise PDFInputError("empty_pdf", name)
         sizes = [(float(p.mediabox.width), float(p.mediabox.height)) for p in reader.pages]
+    except PDFInputError:
+        raise
     except ValueError:
         raise
     except Exception as exc:
-        raise ValueError(f"„{name}“ konnte nicht gelesen werden: {exc}") from exc
+        raise PDFInputError("unreadable_pdf", name) from exc
     title = Path(name).stem.strip() or "Dokument"
     return Source(name, title, reader, len(reader.pages), sizes[0], sizes, data)
 
@@ -86,17 +96,25 @@ def _page_summary(sources: list[Source]) -> dict[str, Any]:
     }
 
 
-def _thumb(data: bytes) -> str:
+def _thumb(data: bytes, password: str = "") -> str:
     try:
-        doc = fitz.open(stream=data, filetype="pdf")
+        doc = pymupdf.open(stream=data, filetype="pdf")
         if doc.needs_pass:
-            raise ValueError("Das Dokument ist passwortgeschützt.")
-        pix = doc[0].get_pixmap(matrix=fitz.Matrix(0.45, 0.45), alpha=False)
-        import base64
-
+            if not doc.authenticate(password or ""):
+                raise PDFInputError("wrong_password" if password else "password_required", "")
+        pix = doc[0].get_pixmap(matrix=pymupdf.Matrix(0.8, 0.8), alpha=False)
         return "data:image/png;base64," + base64.b64encode(pix.tobytes("png")).decode("ascii")
+    except PDFInputError:
+        raise
     except Exception as exc:
-        raise ValueError(f"Vorschau konnte nicht erstellt werden: {exc}") from exc
+        raise PDFInputError("preview_failed", "") from exc
+
+
+def _optional_thumb(data: bytes, password: str = "") -> str | None:
+    try:
+        return _thumb(data, password)
+    except PDFInputError:
+        return None
 
 
 def _toc_pdf(items: list[dict[str, Any]], offset: int, settings: dict[str, Any], page_size: tuple[float, float]):
@@ -106,12 +124,12 @@ def _toc_pdf(items: list[dict[str, Any]], offset: int, settings: dict[str, Any],
     left, right, top, bottom = 22 * mm, 22 * mm, 24 * mm, 22 * mm
     font = FONT_MAP.get(settings.get("font"), "Helvetica")
     size = 10
-    title = (settings.get("tocTitle") or "Inhaltsverzeichnis").strip()
+    title = str(settings.get("tocTitle") or "").strip()
     footer = (settings.get("tocFooter") or "").strip()
     line_color = colors.HexColor(settings.get("lineColor", "#cbd5e1"))
     show_lines = bool(settings.get("showLines", True))
     use_dots = bool(settings.get("useDots", False))
-    heading_space = 20 * mm if title else 8 * mm
+    heading_space = 20 * mm
     footer_space = 8 * mm if footer else 0
     start_y = height - top - heading_space
     row_height = 18
@@ -197,9 +215,7 @@ def _merge(sources: list[Source], settings: dict[str, Any]) -> BytesIO:
     chapters = []
     counter = 0
     for index, source in enumerate(sources, 1):
-        label = source.title
-        item = settings.get("titles", [])[index - 1] if index - 1 < len(settings.get("titles", [])) else label
-        title = str(item).strip() or label
+        title = source.title
         if numbered:
             title = f"{index}. {title}"
         chapters.append({"title": title, "startPage": counter, "source": source})
@@ -269,23 +285,106 @@ def index():
 def inspect():
     files = request.files.getlist("files")
     if not files:
-        return jsonify(error="Bitte mindestens eine PDF-Datei auswählen."), 400
-    try:
-        sources = [_read_source(file.stream, file.filename or "Dokument.pdf") for file in files]
-        records = []
-        for source in sources:
-            records.append({
+        return jsonify(error="no_files"), 400
+    records = []
+    valid_sources = []
+    for file in files:
+        filename = Path(file.filename or "Dokument.pdf").name
+        try:
+            source = _read_source(file.stream, filename)
+            thumbnail = _optional_thumb(source.data)
+            source_record = {
+                "status": "ready",
                 "name": source.name,
                 "title": source.title,
                 "pages": source.pages,
                 "format": _format_name(source.first_size),
                 "size": source.first_size,
                 "mixedPages": not all(abs(w - source.first_size[0]) < 1 and abs(h - source.first_size[1]) < 1 for w, h in source.page_sizes),
-                "thumbnail": _thumb(source.data),
-            })
-        return jsonify(files=records, summary=_page_summary(sources))
-    except ValueError as exc:
-        return jsonify(error=str(exc)), 400
+                "thumbnail": thumbnail,
+            }
+            records.append(source_record)
+            valid_sources.append(source)
+        except PDFInputError as exc:
+            status = "locked" if exc.code in {"password_required", "wrong_password"} else "failed"
+            records.append({"status": status, "name": exc.filename or filename, "title": Path(filename).stem, "error": exc.code})
+        except Exception:
+            app.logger.exception("PDF-Upload konnte nicht gelesen werden")
+            records.append({"status": "failed", "name": filename, "title": Path(filename).stem, "error": "unreadable_pdf"})
+    return jsonify(files=records, summary=_page_summary(valid_sources))
+
+
+@app.post("/api/unlock")
+def unlock():
+    file = request.files.get("file")
+    if not file:
+        return jsonify(error="no_files"), 400
+    filename = Path(file.filename or "Dokument.pdf").name
+    password = request.form.get("password", "")
+    try:
+        source = _read_source(file.stream, filename, password)
+        return jsonify({
+            "status": "ready",
+            "name": source.name,
+            "title": source.title,
+            "pages": source.pages,
+            "format": _format_name(source.first_size),
+            "size": source.first_size,
+            "mixedPages": not all(abs(w - source.first_size[0]) < 1 and abs(h - source.first_size[1]) < 1 for w, h in source.page_sizes),
+            "thumbnail": _optional_thumb(source.data, password),
+        })
+    except PDFInputError as exc:
+        return jsonify(error=exc.code, filename=exc.filename or filename), 400
+    except Exception:
+        app.logger.exception("PDF konnte nicht entsperrt werden")
+        return jsonify(error="unreadable_pdf", filename=filename), 400
+
+
+@app.post("/api/preview")
+def preview():
+    try:
+        payload = request.get_json(force=True)
+        settings = payload.get("settings", {})
+        docs = payload.get("items", [])
+        if not docs:
+            return jsonify(error="no_preview_items"), 400
+
+        page_format = settings.get("pageFormat", "auto")
+        same_format = bool(payload.get("sameFormat", True))
+        if page_format == "auto":
+            page_format = "keep" if same_format else "A4"
+        if page_format == "keep":
+            raw_size = payload.get("firstSize") or A4
+            page_size = (float(raw_size[0]), float(raw_size[1]))
+        else:
+            page_size = FORMATS.get(page_format)
+        if not page_size:
+            raise ValueError("Invalid page format")
+
+        items = []
+        start_page = 0
+        numbered = bool(settings.get("numbered", False))
+        for index, doc in enumerate(docs, 1):
+            title = str(doc.get("title") or "Unbenanntes Dokument").strip()
+            items.append({"title": f"{index}. {title}" if numbered else title, "startPage": start_page})
+            start_page += max(1, int(doc.get("pages", 1)))
+
+        toc_reader, _links = _toc_pdf(items, 1, settings, page_size)
+        toc_pages = len(toc_reader.pages)
+        for _ in range(8):
+            updated_reader, _links = _toc_pdf(items, toc_pages, settings, page_size)
+            if len(updated_reader.pages) == toc_pages:
+                toc_reader = updated_reader
+                break
+            toc_reader = updated_reader
+            toc_pages = len(updated_reader.pages)
+
+        toc_doc = pymupdf.open(stream=toc_reader.stream.getvalue(), filetype="pdf")
+        pix = toc_doc[0].get_pixmap(matrix=pymupdf.Matrix(1.1, 1.1), alpha=False)
+        return jsonify(image="data:image/png;base64," + base64.b64encode(pix.tobytes("png")).decode("ascii"), pages=toc_pages)
+    except Exception:
+        app.logger.exception("TOC-Vorschau konnte nicht erstellt werden")
+        return jsonify(error="preview_failed"), 400
 
 
 @app.post("/api/merge")
@@ -296,22 +395,44 @@ def merge():
         settings = json.loads(raw_settings)
         if not isinstance(settings, dict):
             raise ValueError("Die Optionen sind ungültig.")
-        sources = [_read_source(file.stream, file.filename or "Dokument.pdf") for file in files]
+        passwords = settings.get("passwords", [])
+        titles = settings.get("titles", [])
+        passwords = passwords if isinstance(passwords, list) else []
+        titles = titles if isinstance(titles, list) else []
+        sources = []
+        skipped = []
+        for index, file in enumerate(files):
+            filename = Path(file.filename or "Dokument.pdf").name
+            password = passwords[index] if index < len(passwords) else ""
+            try:
+                source = _read_source(file.stream, filename, str(password or ""))
+                source.title = str(titles[index]).strip() if index < len(titles) and str(titles[index]).strip() else source.title
+                sources.append(source)
+            except PDFInputError as exc:
+                skipped.append({"name": filename, "error": exc.code})
+            except Exception:
+                app.logger.exception("Einzelne PDF-Datei wurde beim Merge ausgelassen")
+                skipped.append({"name": filename, "error": "unreadable_pdf"})
+        if not sources:
+            return jsonify(error="all_skipped", skipped=skipped), 400
         result = _merge(sources, settings)
         filename = re.sub(r"[^\w.() -]", "", str(settings.get("outputName", "Zusammengefügt")), flags=re.UNICODE).strip(" .") or "Zusammengefügt"
         if not filename.lower().endswith(".pdf"):
             filename += ".pdf"
-        return send_file(result, mimetype="application/pdf", as_attachment=True, download_name=filename)
-    except (ValueError, json.JSONDecodeError) as exc:
-        return jsonify(error=str(exc)), 400
-    except Exception as exc:
+        response = send_file(result, mimetype="application/pdf", as_attachment=True, download_name=filename)
+        if skipped:
+            response.headers["X-PDF-Atelier-Skipped"] = base64.b64encode(json.dumps(skipped, ensure_ascii=False).encode("utf-8")).decode("ascii")
+        return response
+    except (ValueError, json.JSONDecodeError):
+        return jsonify(error="merge_failed"), 400
+    except Exception:
         app.logger.exception("PDF konnte nicht erstellt werden")
-        return jsonify(error=f"PDF konnte nicht erstellt werden: {exc}"), 500
+        return jsonify(error="merge_failed"), 500
 
 
 @app.errorhandler(RequestEntityTooLarge)
 def too_large(_error):
-    return jsonify(error=f"Upload zu groß. Das Limit beträgt {app.config['MAX_CONTENT_LENGTH'] // (1024 * 1024)} MB."), 413
+    return jsonify(error="upload_too_large", maxMB=app.config["MAX_CONTENT_LENGTH"] // (1024 * 1024)), 413
 
 
 if __name__ == "__main__":
