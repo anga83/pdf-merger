@@ -1,0 +1,12 @@
+services:
+  pdf-atelier:
+    image: pdf-atelier:latest
+    build:
+      context: .
+      dockerfile: Dockerfile
+    ports:
+      - "${PDF_ATELIER_PORT:-8765}:8765"
+    environment:
+      PORT: 8765
+      MAX_UPLOAD_MB: ${MAX_UPLOAD_MB:-300}
+    restart: unless-stopped
