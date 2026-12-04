@@ -422,7 +422,7 @@ def merge():
             filename += ".pdf"
         response = send_file(result, mimetype="application/pdf", as_attachment=True, download_name=filename)
         if skipped:
-            response.headers["X-PDF-Atelier-Skipped"] = base64.b64encode(json.dumps(skipped, ensure_ascii=False).encode("utf-8")).decode("ascii")
+            response.headers["X-PDF-Merger-Skipped"] = base64.b64encode(json.dumps(skipped, ensure_ascii=False).encode("utf-8")).decode("ascii")
         return response
     except (ValueError, json.JSONDecodeError):
         return jsonify(error="merge_failed"), 400

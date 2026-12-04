@@ -1,11 +1,12 @@
 services:
-  pdf-atelier:
-    image: pdf-atelier:latest
+  pdf-merger:
+    container_name: pdf-merger
+    image: pdf-merger:v1.0.1
     build:
       context: .
       dockerfile: Dockerfile
     ports:
-      - "${PDF_ATELIER_PORT:-8765}:8765"
+      - "${MERGER_PORT:-8765}:8765"
     environment:
       PORT: 8765
       MAX_UPLOAD_MB: ${MAX_UPLOAD_MB:-300}

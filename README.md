@@ -1,6 +1,6 @@
-# PDF Atelier
+# PDF Merger
 
-PDF Atelier ist eine lokale Web-Anwendung zum Zusammenführen und Sortieren von PDF-Dateien. Optional erstellt sie ein klickbares Inhaltsverzeichnis und Kapitelmarken. PDF-Seiten werden beim Zusammenfügen nicht als Bild neu gerendert. Die Oberfläche unterstützt Deutsch und Englisch.
+PDF Merger ist eine lokale Web-Anwendung zum Zusammenführen und Sortieren von PDF-Dateien. Optional erstellt sie ein klickbares Inhaltsverzeichnis und Kapitelmarken. PDF-Seiten werden beim Zusammenfügen nicht als Bild neu gerendert. Die Oberfläche unterstützt Deutsch und Englisch.
 
 ## Lokal starten
 
@@ -25,7 +25,7 @@ Image bauen und Stack starten:
 docker compose up -d
 ```
 
-Alternativ baut Compose das Image selbst: `docker compose up --build -d`. Die Anwendung ist standardmäßig unter <http://localhost:8765> erreichbar. Den Host-Port kannst du mit `PDF_ATELIER_PORT=8080 docker compose up -d` ändern. `MAX_UPLOAD_MB` setzt das Upload-Limit.
+Das Build-Skript erstellt `pdf-merger:latest` und `pdf-merger:v1.0.1`. Alternativ baut Compose das Image selbst: `docker compose up --build -d`. Die Anwendung ist standardmäßig unter <http://localhost:8765> erreichbar. Den Host-Port kannst du mit `MERGER_PORT=8080 docker compose up -d` ändern. `MAX_UPLOAD_MB` setzt das Upload-Limit.
 
 ## Funktionen
 

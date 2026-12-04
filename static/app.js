@@ -52,12 +52,12 @@ function setLanguage(language, save = true) {
   for (const element of document.querySelectorAll('[data-i18n-placeholder]')) element.placeholder = t(element.dataset.i18nPlaceholder);
   for (const element of document.querySelectorAll('[data-i18n-aria]')) element.setAttribute('aria-label', t(element.dataset.i18nAria));
   for (const element of document.querySelectorAll('[data-i18n-alt]')) element.alt = t(element.dataset.i18nAlt);
-  document.title = state.language === 'de' ? 'PDF Atelier – PDFs zusammenführen' : 'PDF Atelier – Merge PDFs';
+  document.title = state.language === 'de' ? 'PDF Merger – PDFs zusammenführen' : 'PDF Merger – Merge PDFs';
   const outputName = $('outputName');
   if (!outputName.dataset.touched) outputName.value = outputName.dataset[`default${state.language === 'de' ? 'De' : 'En'}`];
   const tocTitle = $('tocTitle');
   if (!tocTitle.dataset.touched) tocTitle.value = tocTitle.dataset[`default${state.language === 'de' ? 'De' : 'En'}`];
-  if (save) localStorage.setItem('pdf-atelier-language', state.language);
+  if (save) localStorage.setItem('pdf-merger-language', state.language);
   updateSelection();
   updateFormatDescription();
   schedulePreview();
@@ -337,7 +337,7 @@ async function merge() {
     link.download = outputName.toLowerCase().endsWith('.pdf') ? outputName : `${outputName}.pdf`;
     document.body.append(link); link.click(); link.remove();
     setTimeout(() => URL.revokeObjectURL(url), 1500);
-    const skipped = decodeSkipped(response.headers.get('X-PDF-Atelier-Skipped'));
+    const skipped = decodeSkipped(response.headers.get('X-PDF-Merger-Skipped'));
     const included = Math.max(0, files.length - skipped.length);
     $('mergeStatus').textContent = skipped.length ? t('mergeWithSkipped', included, skipped.map(item => item.name)) : t('mergeComplete', included);
     if (skipped.length) setStatus(t('mergeWithSkipped', included, skipped.map(item => item.name)));
@@ -382,7 +382,7 @@ function updateFormatDescription() {
       : (de ? `Alle Seiten werden proportional in ${value === 'A4' ? 'DIN A4' : 'Letter'} eingepasst.` : `All pages are scaled proportionally to ${value}.`);
 }
 
-const storedLanguage = localStorage.getItem('pdf-atelier-language');
+const storedLanguage = localStorage.getItem('pdf-merger-language');
 const systemLanguage = (navigator.languages?.[0] || navigator.language || '').toLowerCase();
 setLanguage(storedLanguage || (systemLanguage.startsWith('de') ? 'de' : 'en'), false);
 updateTocVisibility();
